@@ -66,12 +66,15 @@ stored separately and carry over.
 
 ### Uninstalling
 
-1. Turn off **Start with Windows** under **Behavior** (or run `wallpaperctl autostart off`).
-2. Stop wallpaperd with **Behavior** > **Stop** (or `wallpaperctl quit`).
-3. Delete the install folder.
-4. To remove settings and logs as well, delete `%APPDATA%\wallpaperd` and `%LOCALAPPDATA%\wallpaperd`.
+1. On the **Displays** page, select **All displays** and click **Remove** (or run
+   `wallpaperctl clear`). This puts back the wallpaper Windows showed before wallpaperd.
+2. Turn off **Start with Windows** under **Behavior** (or run `wallpaperctl autostart off`).
+3. Stop wallpaperd with **Behavior** > **Stop** (or `wallpaperctl quit`).
+4. Delete the install folder.
+5. To remove settings and logs as well, delete `%APPDATA%\wallpaperd` and `%LOCALAPPDATA%\wallpaperd`.
 
-Windows keeps showing the last picture that was set, so the desktop won't go blank afterwards.
+If step 1 is skipped, Windows keeps showing the last picture or colour wallpaperd set, which can be
+changed in Windows Settings as usual.
 
 ## Using the settings app
 
@@ -133,7 +136,7 @@ wallpaperctl log -n 50                               # the last 50 lines of the 
 | Command | What it does |
 |---|---|
 | `set <source>` | Shows a picture, folder, colour, video, web address or HTML file. |
-| `clear` | Removes a wallpaper. Windows' own wallpaper shows through again. |
+| `clear` | Removes a wallpaper and puts back what Windows showed before. |
 | `status` | Lists each monitor with its wallpaper and state. `--json` gives machine-readable output. |
 | `plugins` | Lists installed plugins and the file types they handle. |
 | `pause`, `resume` | Pauses or resumes all live wallpapers, regardless of the automatic rules. |
@@ -160,6 +163,11 @@ address.
 
 **Pictures** support JPG, PNG, BMP, TIFF, WebP, HEIC, AVIF and JFIF. Windows draws them, so they
 use no memory or CPU in wallpaperd after being set.
+
+Pictures, slideshows and colours replace the Windows wallpaper on that monitor. wallpaperd
+remembers what Windows showed before and puts it back when the wallpaper is removed or replaced by a
+video or web page. If the wallpaper is changed in Windows Settings in the meantime, that choice is
+kept instead.
 
 **Slideshows** cycle through the pictures in a folder.
 
