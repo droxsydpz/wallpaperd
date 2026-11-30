@@ -1,0 +1,7 @@
+# Link the C runtime statically, so the programs don't need the Visual C++
+# Redistributable (VCRUNTIME140.dll) to be installed. It adds about 100 KB per program.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
