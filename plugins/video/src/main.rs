@@ -83,6 +83,29 @@ fn find_mpv(args: &PluginArgs) -> PathBuf {
     cands.into_iter().find(|p| p.is_file()).unwrap_or_else(|| PathBuf::from("mpv.exe"))
 }
 
+fn is_url(s: &str) -> bool {
+    s.split_once("://").is_some_and(|(scheme, _)| scheme.len() > 1 && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)))
+}
+
+/// yt-dlp: next to this plugin (where releases put it), then the usual install places.
+fn find_ytdlp(args: &PluginArgs) -> Option<PathBuf> {
+    if let Some(p) = args.option("ytdl_path") {
+        return Some(PathBuf::from(p));
+    }
+    let mut cands = Vec::new();
+    if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+        cands.push(dir.join("yt-dlp.exe"));
+        cands.push(dir.join("mpv").join("yt-dlp.exe"));
+    }
+    if let Some(path) = std::env::var_os("PATH") {
+        cands.extend(std::env::split_paths(&path).map(|d| d.join("yt-dlp.exe")));
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        cands.push(PathBuf::from(local).join(r"Microsoft\WinGet\Links\yt-dlp.exe"));
+    }
+    cands.into_iter().find(|p| p.is_file())
+}
+
 fn start_mpv(a: &PluginArgs, ipc: &str) -> Result<Child, String> {
     let mute = a.flag("mute", true);
     let mut argv = vec![
@@ -103,10 +126,17 @@ fn start_mpv(a: &PluginArgs, ipc: &str) -> Result<Child, String> {
         "--background-color=#000000".into(),
         "--framedrop=vo".into(),
         format!("--hwdec={}", a.option("hwdec").unwrap_or("auto-safe")),
-        // Built-in Lua scripts (on-screen controller, youtube-dl hook, stats, console)
-        // each cost a Lua VM and a thread; a wallpaper never shows them.
+        // mpv's extras (on-screen controller, stats, console, menus...) each load a Lua
+        // script with its own thread, and a wallpaper never shows them. Each has its own
+        // switch; --load-scripts only covers user scripts.
         "--load-scripts=no".into(),
-        "--ytdl=no".into(),
+        "--load-stats-overlay=no".into(),
+        "--load-console=no".into(),
+        "--load-positioning=no".into(),
+        "--load-select=no".into(),
+        "--load-commands=no".into(),
+        "--load-auto-profiles=no".into(),
+        "--load-context-menu=no".into(),
         format!("--mute={}", if mute { "yes" } else { "no" }),
         format!("--volume={}", a.option("volume").unwrap_or("50")),
         format!("--speed={}", a.option("speed").unwrap_or("1.0")),
@@ -115,6 +145,23 @@ fn start_mpv(a: &PluginArgs, ipc: &str) -> Result<Child, String> {
         // Don't decode audio or open an audio device at all. Unmuting restarts mpv
         // (option changes respawn the plugin), so nothing is lost.
         argv.push("--aid=no".into());
+    }
+    if is_url(&a.source) {
+        // Web links (YouTube, Twitch, live streams...) go through yt-dlp, which finds the
+        // actual video. Ask for no more than the monitor's height, and skip the audio
+        // track entirely while muted.
+        argv.push("--ytdl=yes".into());
+        if let Some(ytdl) = find_ytdlp(a) {
+            argv.push(format!("--script-opts=ytdl_hook-ytdl_path={}", ytdl.display()));
+        }
+        let h = a.height.max(360);
+        argv.push(if mute {
+            format!("--ytdl-format=bestvideo[height<=?{h}]/best[height<=?{h}]/best")
+        } else {
+            format!("--ytdl-format=bestvideo[height<=?{h}]+bestaudio/best[height<=?{h}]/best")
+        });
+    } else {
+        argv.push("--ytdl=no".into());
     }
     match a.option("fit").unwrap_or("fill") {
         "fit" => {}

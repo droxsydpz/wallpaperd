@@ -97,7 +97,7 @@ fn run() -> Result<(), String> {
         .with_focused(false)
         .with_initialization_script(&init)
         .build_as_child(&Parent(args.hwnd))
-        .map_err(|e| format!("WebView2 failed to start: {e} (is the WebView2 runtime installed?)"))?;
+        .map_err(|e| format!(r"WebView2 couldn't start ({e}). Web wallpapers need the Microsoft WebView2 runtime: open the settings app, or run dependencies\install-dependencies.cmd"))?;
 
     let wv2 = unsafe { webview.controller().CoreWebView2() }.ok();
     if let Some(core) = &wv2 {

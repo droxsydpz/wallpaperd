@@ -2,7 +2,10 @@ name = "video"
 version = "0.1.0"
 description = "Videos and animated GIFs, played by mpv"
 exec = "wp-video.exe"
-extensions = ["mp4", "m4v", "mkv", "webm", "mov", "avi", "wmv", "flv", "gif", "ts", "m2ts", "mpg", "mpeg", "ogv", "3gp"]
+extensions = ["mp4", "m4v", "mkv", "webm", "mov", "avi", "wmv", "flv", "gif", "ts", "m2ts", "mpg", "mpeg", "ogv", "3gp", "m3u8", "mpd"]
+# Live streams and video sites. Links to these play as video rather than as a web page.
+schemes = ["rtsp", "rtmp", "rtmps", "srt", "udp", "rtp", "mms"]
+hosts = ["youtube.com", "youtu.be", "twitch.tv", "vimeo.com", "dailymotion.com", "kick.com", "streamable.com", "bilibili.com"]
 
 # Options, set in the settings app or with `wallpaperctl set clip.mp4 -o key=value`:
 #
@@ -12,4 +15,5 @@ extensions = ["mp4", "m4v", "mkv", "webm", "mov", "avi", "wmv", "flv", "gif", "t
 #   speed     Playback speed. Default 1.0.
 #   hwdec     mpv's hardware decoding mode. Default auto-safe.
 #   mpv_path  Full path to mpv.exe, if it isn't found automatically.
+#   ytdl_path Full path to yt-dlp.exe (used for YouTube, Twitch and similar links).
 #   mpv_args  Extra mpv arguments, separated by spaces.
