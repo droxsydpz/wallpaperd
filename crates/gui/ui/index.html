@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wallpaperd</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 256 256"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d5dfc"/><stop offset="1" stop-color="#c04bff"/></linearGradient></defs><rect width="256" height="256" rx="60" fill="url(#lg)"/><g fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M44 92 L64 172 L88 116 L112 172 L132 92"/><circle cx="176" cy="146" r="30"/><path d="M206 72 V176"/></g></svg>
+      </div>
+      <div>
+        <div class="brand-name">wallpaperd</div>
+        <div class="brand-sub" id="brand-sub">wallpaperd</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <button class="nav-item" data-page="displays"><i data-icon="monitor"></i><span>Displays</span></button>
+      <button class="nav-item" data-page="library"><i data-icon="image"></i><span>Library</span></button>
+      <button class="nav-item" data-page="behavior"><i data-icon="sliders"></i><span>Behavior</span></button>
+      <button class="nav-item" data-page="appearance"><i data-icon="palette"></i><span>Appearance</span></button>
+      <button class="nav-item" data-page="plugins"><i data-icon="blocks"></i><span>Plugins</span></button>
+      <button class="nav-item" data-page="activity"><i data-icon="activity"></i><span>Activity</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="daemon-pill" id="daemon-pill"><span class="dot"></span><span id="daemon-text">Connecting…</span></div>
+      <button class="btn wide" id="btn-pause-all"><i data-icon="pause"></i><span>Pause live wallpapers</span></button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <section class="page" id="page-displays">
+      <header class="page-head">
+        <div><h1>Displays</h1><p class="sub">Choose a display, then pick what it shows.</p></div>
+      </header>
+      <div class="card stage">
+        <div class="stage-map" id="monitor-map"></div>
+        <div class="stage-foot">
+          <button class="chip-btn" id="sel-all"><i data-icon="windows"></i>All displays</button>
+          <span class="hint"><i data-icon="download"></i>Drop a file on this window to apply it</span>
+        </div>
+      </div>
+      <div class="detail">
+        <div class="card now" id="now"></div>
+        <div class="card pickers">
+          <h3>Set a wallpaper</h3>
+          <div class="pick-grid">
+            <button class="pick" data-pick="file"><span class="pick-ico c1"><i data-icon="image"></i></span><b>File</b><span>Image or video</span></button>
+            <button class="pick" data-pick="folder"><span class="pick-ico c2"><i data-icon="shuffle"></i></span><b>Slideshow</b><span>Pick a folder</span></button>
+            <button class="pick" data-pick="web"><span class="pick-ico c3"><i data-icon="globe"></i></span><b>Web page</b><span>URL or HTML</span></button>
+            <button class="pick" data-pick="color"><span class="pick-ico c4"><i data-icon="palette"></i></span><b>Solid color</b><span>Any color</span></button>
+          </div>
+        </div>
+      </div>
+      <div id="options"></div>
+    </section>
+
+    <section class="page" id="page-library">
+      <header class="page-head">
+        <div><h1>Library</h1><p class="sub">Browse your folders. Click a wallpaper to apply it.</p></div>
+        <div class="head-actions">
+          <label class="select-wrap"><span>Apply to</span><select id="lib-target"></select></label>
+          <button class="btn" id="lib-add"><i data-icon="plus"></i><span>Add folder</span></button>
+        </div>
+      </header>
+      <div class="folder-bar" id="folder-bar"></div>
+      <div class="lib-toolbar">
+        <div class="crumbs" id="crumbs"></div>
+        <div class="seg" id="lib-filter">
+          <button data-f="all">All</button><button data-f="image">Images</button><button data-f="video">Videos</button><button data-f="web">Web</button>
+        </div>
+      </div>
+      <div class="gallery" id="gallery"></div>
+    </section>
+
+    <section class="page" id="page-behavior">
+      <header class="page-head">
+        <div><h1>Behavior</h1><p class="sub">When live wallpapers take a break, and how wallpaperd starts up.</p></div>
+      </header>
+      <div id="behavior"></div>
+    </section>
+
+    <section class="page" id="page-appearance">
+      <header class="page-head">
+        <div><h1>Appearance</h1><p class="sub">How this window looks. Your Windows theme stays as it is.</p></div>
+      </header>
+      <div id="appearance"></div>
+    </section>
+
+    <section class="page" id="page-plugins">
+      <header class="page-head">
+        <div><h1>Plugins</h1><p class="sub">Video and web wallpapers come from plugins, so wallpaperd stays tiny when you’re not using them.</p></div>
+        <div class="head-actions"><button class="btn" id="plugins-reload"><i data-icon="refresh"></i><span>Rescan</span></button></div>
+      </header>
+      <div id="plugins"></div>
+    </section>
+
+    <section class="page" id="page-activity">
+      <header class="page-head">
+        <div><h1>Activity</h1><p class="sub">What wallpaperd has been up to. Newest at the bottom.</p></div>
+        <div class="head-actions">
+          <button class="btn" id="log-open"><i data-icon="external"></i><span>Open log file</span></button>
+          <button class="btn" id="log-refresh"><i data-icon="refresh"></i><span>Refresh</span></button>
+        </div>
+      </header>
+      <div class="card log-card"><pre id="log"></pre></div>
+    </section>
+
+    <div class="offline hidden" id="offline">
+      <div class="offline-card">
+        <div class="offline-art"><i data-icon="power"></i></div>
+        <h2>wallpaperd isn&rsquo;t running</h2>
+        <p>It runs quietly in the background and keeps your wallpapers on screen. Start it and you can pick up where you left off.</p>
+        <div class="row-actions">
+          <button class="btn accent" id="offline-start"><i data-icon="play"></i><span>Start wallpaperd</span></button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="drop hidden" id="drop">
+  <div class="drop-card"><i data-icon="download"></i><b>Drop to set as wallpaper</b><span id="drop-target"></span></div>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toasts"></div>
+<script>
+  // Surface script errors instead of failing silently.
+  window.addEventListener("error", (e) => {
+    const p = document.createElement("pre");
+    p.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:99;margin:0;padding:10px 14px;border-radius:8px;background:#c42b1c;color:#fff;font:12px Consolas,monospace;white-space:pre-wrap;max-width:80vw";
+    p.textContent = `${e.message}\n${(e.filename || "").replace(location.origin, "")}:${e.lineno}:${e.colno}`;
+    document.body.append(p);
+  });
+</script>
+<script src="/app.js"></script>
+</body>
+</html>
