@@ -1,6 +1,6 @@
 [package]
 name = "wp-video"
-description = "Puts videos on your desktop, played by mpv"
+description = "wallpaperd plugin that plays videos as wallpapers using mpv"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,20 +1,20 @@
 name = "web"
 version = "0.1.0"
-description = "Web pages and interactive wallpapers, drawn with WebView2"
+description = "Web pages and interactive wallpapers, shown with WebView2"
 exec = "wp-web.exe"
 extensions = ["html", "htm"]
 schemes = ["http", "https", "file"]
 interactive = true
 
-# Things you can tweak:
+# Options:
 #
-#   interactive  true or false. When true (the default), the page sees your mouse
-#                whenever the pointer is over the bare desktop.
-#   mute         true or false. Pages can play sound unless this is true.
-#   fps          the most frames per second animations get. 60 by default, which
-#                saves a lot of work on 144-240 Hz monitors. 0 means no limit.
+#   interactive  true or false. When true (the default), the page receives mouse
+#                input while the pointer is over an empty part of the desktop.
+#   mute         true or false. Default false.
+#   fps          Highest frame rate for page animations. Default 60, which saves
+#                a lot of work on 144-240 Hz monitors. 0 removes the limit.
 #
-# Any folder with an index.html in it works as a web wallpaper too. If your page
-# animates, it can listen for these to stop and start itself:
+# A folder containing index.html also works as a web wallpaper. Pages that animate
+# can listen for these events to stop and restart themselves:
 #   document.addEventListener("wallpaperd:pause",  ...)
 #   document.addEventListener("wallpaperd:resume", ...)

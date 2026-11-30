@@ -11,11 +11,11 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hint">Move your mouse over the desktop, or click it</div>
+<div id="hint">Move the mouse over the desktop, or click</div>
 <script>
-// A little interactive wallpaper: glowing dots drift around and follow your mouse,
-// and clicking pushes them away. It stops drawing whenever wallpaperd pauses it,
-// so it costs nothing while you're busy in other apps.
+// A small interactive wallpaper. Glowing dots drift around and follow the mouse,
+// and a click pushes them away. It stops drawing whenever wallpaperd pauses it,
+// so it costs nothing while other apps are in use.
 const c = document.getElementById('c');
 const g = c.getContext('2d');
 let W, H, running = true;

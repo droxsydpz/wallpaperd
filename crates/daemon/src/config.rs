@@ -18,19 +18,20 @@ pub struct Config {
 
 const TEMPLATE: &str = r#"# wallpaperd settings.
 #
-# The easiest way to change these is the settings app or `wallpaperctl`. If you'd
-# rather edit this file, run `wallpaperctl reload` afterwards. Heads up: the app
-# rewrites this file when you change something, so your comments won't survive.
+# These are normally changed with the settings app or `wallpaperctl`. After editing
+# this file by hand, run `wallpaperctl reload`. Comments are not kept when the app
+# saves the file.
 
 [general]
-# When should live wallpapers take a break?
+# When live wallpapers pause:
 #   never, fullscreen, maximized (a window covers the screen) or focused (any app has focus)
 pause_when = "maximized"
 pause_on_battery = true
 pause_on_lock = true
 
-# One section per monitor. Use "all", a monitor number ("0" is the first), or the
-# long device name shown by `wallpaperctl status`. A specific monitor beats "all".
+# One section per monitor. The name is "all", a monitor number ("0" is the first),
+# or the device name shown by `wallpaperctl status`. A specific monitor takes
+# priority over "all".
 #
 # [wallpapers.all]
 # source = 'C:\Users\me\Pictures\mountain.jpg'
@@ -40,7 +41,7 @@ pause_on_lock = true
 # source = 'C:\Users\me\Videos\rain.mp4'
 # options = { mute = "true", hwdec = "auto-safe" }
 #
-# Point it at a folder of pictures and you get a slideshow:
+# A folder of pictures becomes a slideshow:
 # [wallpapers."2"]
 # source = 'C:\Users\me\Pictures\Wallpapers'
 # options = { interval = "600", shuffle = "true" }

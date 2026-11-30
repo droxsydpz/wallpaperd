@@ -6,28 +6,28 @@ use wp_protocol::client::{is_running, request};
 use wp_protocol::{Fit, PluginInfo, Request, Status, Wallpaper};
 
 const USAGE: &str = "\
-wallpaperctl: change your wallpapers from the command line
+wallpaperctl: command-line control for wallpaperd
 
 USAGE:
-  wallpaperctl set <source> [options]   put something on your desktop
-      -m, --monitor <N|all|ID>          which monitor (all of them if you leave it out)
-      -p, --plugin <name>               pick who shows it: image, slideshow, color or a plugin
+  wallpaperctl set <source> [options]   set a wallpaper
+      -m, --monitor <N|all|ID>          monitor number, all (the default) or device name
+      -p, --plugin <name>               choose the handler: image, slideshow, color or a plugin
       -f, --fit <mode>                  fill, fit, stretch, center, tile or span
-      -o, --option <key=value>          an extra setting; use it as many times as you like
-  wallpaperctl clear [-m <N|all|ID>]    take a wallpaper off
-  wallpaperctl status [--json]          what's on each monitor right now
-  wallpaperctl plugins                  the plugins you have installed
-  wallpaperctl pause | resume           pause or resume every live wallpaper
-  wallpaperctl reload                   pick up config edits and new plugins
+      -o, --option <key=value>          a setting for the wallpaper type (can be repeated)
+  wallpaperctl clear [-m <N|all|ID>]    remove a wallpaper
+  wallpaperctl status [--json]          show what each monitor is displaying
+  wallpaperctl plugins                  list installed plugins
+  wallpaperctl pause | resume           pause or resume all live wallpapers
+  wallpaperctl reload                   re-read the settings file and look for new plugins
   wallpaperctl start | quit             start or stop wallpaperd
-  wallpaperctl autostart <on|off>       start wallpaperd when you sign in
-  wallpaperctl log [-n <lines>]         see what wallpaperd has been up to
+  wallpaperctl autostart <on|off>       start wallpaperd at sign-in
+  wallpaperctl log [-n <lines>]         show the end of the log
 
-WHAT YOU CAN SHOW:
-  a picture (jpg, png, bmp, webp, ...)    Windows draws it, so it costs nothing
+SOURCES:
+  a picture (jpg, png, bmp, webp, ...)    drawn by Windows at no ongoing cost
   a folder of pictures                    a slideshow (-o interval=600 -o shuffle=true)
-  a colour like #1e1e2e                   a plain background
-  a video, a web page, a URL...           handled by a plugin (see `wallpaperctl plugins`)
+  a colour such as #1e1e2e                a solid background
+  a video, web address or HTML file       handled by a plugin (see `wallpaperctl plugins`)
 ";
 
 fn main() -> ExitCode {

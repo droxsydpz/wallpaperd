@@ -1,6 +1,6 @@
 [package]
 name = "wallpaperd"
-description = "The little background program that keeps your wallpapers on screen"
+description = "Background program that shows pictures, videos and web pages as Windows wallpapers"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

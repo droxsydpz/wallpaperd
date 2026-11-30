@@ -1,16 +1,15 @@
 name = "video"
 version = "0.1.0"
-description = "Videos and animated GIFs as wallpaper, played by mpv"
+description = "Videos and animated GIFs, played by mpv"
 exec = "wp-video.exe"
 extensions = ["mp4", "m4v", "mkv", "webm", "mov", "avi", "wmv", "flv", "gif", "ts", "m2ts", "mpg", "mpeg", "ogv", "3gp"]
 
-# Things you can tweak, either in the app or with
-# `wallpaperctl set clip.mp4 -o key=value`:
+# Options, set in the settings app or with `wallpaperctl set clip.mp4 -o key=value`:
 #
-#   mute      true or false. Videos start muted (true).
-#   volume    0 to 100, used when the sound is on. Defaults to 50.
-#   fit       fill, fit or stretch. Defaults to fill.
-#   speed     playback speed. 1.0 is normal.
-#   hwdec     how mpv decodes on the GPU. The default, auto-safe, suits almost everyone.
-#   mpv_path  where mpv.exe lives, if it isn't found on its own.
-#   mpv_args  any extra mpv arguments, separated by spaces.
+#   mute      true or false. Videos are muted by default.
+#   volume    0 to 100, used when sound is on. Default 50.
+#   fit       fill, fit or stretch. Default fill.
+#   speed     Playback speed. Default 1.0.
+#   hwdec     mpv's hardware decoding mode. Default auto-safe.
+#   mpv_path  Full path to mpv.exe, if it isn't found automatically.
+#   mpv_args  Extra mpv arguments, separated by spaces.

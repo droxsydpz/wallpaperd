@@ -1,6 +1,6 @@
 [package]
 name = "wp-web"
-description = "Puts web pages and interactive wallpapers on your desktop"
+description = "wallpaperd plugin that shows web pages and interactive wallpapers using WebView2"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
