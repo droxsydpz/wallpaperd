@@ -1,6 +1,9 @@
 //! Static wallpapers through the shell's `IDesktopWallpaper`. Explorer draws them,
 //! so they cost nothing at runtime.
 
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
 use windows::core::{HSTRING, PWSTR};
 use windows::Win32::Foundation::{COLORREF, RECT};
 use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
@@ -100,6 +103,116 @@ impl Shell {
             let _ = self.0.SetBackgroundColor(c);
         }
         self.set_image(id, &path).map_err(|e| e.to_string())
+    }
+}
+
+/// What Windows showed before wallpaperd put a picture or colour on a monitor, so it can
+/// be put back when that wallpaper is removed. Saved to disk, so a restart in between
+/// doesn't lose it (or, worse, mistake wallpaperd's own picture for the original).
+#[derive(Serialize, Deserialize, Default)]
+pub struct Originals {
+    /// Monitor device path -> what it showed before, and what wallpaperd set last.
+    #[serde(default)]
+    monitors: BTreeMap<String, Original>,
+    /// The fit and background colour are shared by all monitors, so they're saved once.
+    #[serde(default)]
+    position: Option<i32>,
+    #[serde(default)]
+    background: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+struct Original {
+    /// The image Windows showed. Empty when it was showing a plain colour.
+    image: String,
+    /// The image wallpaperd set most recently (for colours, the generated bitmap).
+    ours: String,
+}
+
+impl Originals {
+    fn path() -> Option<PathBuf> {
+        let local = std::env::var_os("LOCALAPPDATA")?;
+        Some(PathBuf::from(local).join("wallpaperd").join("original-wallpaper.json"))
+    }
+
+    pub fn load() -> Originals {
+        Self::path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    fn save(&self) {
+        if let Some(p) = Self::path() {
+            if let Some(dir) = p.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            if let Ok(s) = serde_json::to_string_pretty(self) {
+                let _ = std::fs::write(p, s);
+            }
+        }
+    }
+
+    /// Call before wallpaperd changes a monitor's image. Only the first call counts;
+    /// after that the monitor is already showing something of ours.
+    pub fn remember(&mut self, shell: &Shell, id: &str) {
+        if self.monitors.contains_key(id) {
+            return;
+        }
+        let image = shell.image(id).unwrap_or_default();
+        self.monitors.insert(id.to_string(), Original { image, ours: String::new() });
+        unsafe {
+            if self.position.is_none() {
+                self.position = shell.0.GetPosition().ok().map(|p| p.0);
+            }
+            if self.background.is_none() {
+                self.background = shell.0.GetBackgroundColor().ok().map(|c| c.0);
+            }
+        }
+        self.save();
+    }
+
+    /// Call after wallpaperd sets an image, so that a change made later in Windows
+    /// Settings can be told apart from ours.
+    pub fn set_ours(&mut self, shell: &Shell, id: &str) {
+        if let Some(o) = self.monitors.get_mut(id) {
+            o.ours = shell.image(id).unwrap_or_default();
+            self.save();
+        }
+    }
+
+    pub fn is_saved(&self, id: &str) -> bool {
+        self.monitors.contains_key(id)
+    }
+
+    /// Put back what the monitor showed before and return it. If the wallpaper was
+    /// changed in Windows Settings in the meantime, that choice is kept and `None`
+    /// is returned.
+    pub fn restore(&mut self, shell: &Shell, id: &str) -> Option<String> {
+        let o = self.monitors.remove(id)?;
+        let current = shell.image(id).unwrap_or_default();
+        let changed_elsewhere = !o.ours.is_empty() && !current.eq_ignore_ascii_case(&o.ours);
+        let restored = if changed_elsewhere {
+            None
+        } else {
+            unsafe {
+                let _ = shell.0.SetWallpaper(&HSTRING::from(id), &HSTRING::from(o.image.as_str()));
+            }
+            Some(o.image)
+        };
+        // The shared settings go back once no monitor shows anything of ours.
+        if self.monitors.is_empty() {
+            unsafe {
+                if let Some(p) = self.position.take() {
+                    let _ = shell.0.SetPosition(DESKTOP_WALLPAPER_POSITION(p));
+                }
+                if let Some(c) = self.background.take() {
+                    let _ = shell.0.SetBackgroundColor(COLORREF(c));
+                }
+            }
+        }
+        self.save();
+        restored
     }
 }
 

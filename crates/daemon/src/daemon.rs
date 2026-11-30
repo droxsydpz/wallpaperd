@@ -3,7 +3,7 @@
 use crate::config::{Config, PauseWhen};
 use crate::events::*;
 use crate::plugins::{Registry, Running, Spawner};
-use crate::shellwp::{parse_color, Monitor, Shell};
+use crate::shellwp::{parse_color, Monitor, Originals, Shell};
 use crate::{autostart, desktop, log, pause};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -64,6 +64,8 @@ pub struct Daemon {
     plugin_dirs: Vec<PathBuf>,
     registry: Registry,
     shell: Option<Shell>,
+    /// What Windows showed before we put a picture or colour on each monitor.
+    originals: Originals,
     monitors: Vec<Monitor>,
     layer: Option<desktop::Layer>,
     slots: HashMap<String, Slot>,
@@ -91,6 +93,7 @@ impl Daemon {
             registry: Registry::scan(&plugin_dirs),
             plugin_dirs,
             shell,
+            originals: Originals::load(),
             monitors: Vec::new(),
             layer: None,
             slots: HashMap::new(),
@@ -222,8 +225,29 @@ impl Daemon {
                 self.slots.insert(m.id.clone(), slot);
             }
         }
+        self.restore_originals();
         self.update_timers();
         self.evaluate_pause();
+    }
+
+    /// Monitors that no longer show a picture, colour or slideshow of ours get back
+    /// whatever Windows showed before.
+    fn restore_originals(&mut self) {
+        let Some(shell) = &self.shell else { return };
+        for m in &self.monitors {
+            let ours = self
+                .slots
+                .get(&m.id)
+                .is_some_and(|s| matches!(s.kind, Kind::Image | Kind::Color | Kind::Slideshow(_)));
+            if ours || !self.originals.is_saved(&m.id) {
+                continue;
+            }
+            match self.originals.restore(shell, &m.id) {
+                Some(img) if img.is_empty() => log!("monitor {}: back to the Windows background colour", m.index),
+                Some(img) => log!("monitor {}: back to the Windows wallpaper {img}", m.index),
+                None => log!("monitor {}: wallpaper was changed in Windows, leaving it", m.index),
+            }
+        }
     }
 
     fn resolve(&self, wp: &Wallpaper) -> Result<Handler, String> {
@@ -293,13 +317,17 @@ impl Daemon {
         let shell = self.shell.as_ref().ok_or("the shell wallpaper API is unavailable")?;
         match handler {
             Handler::Image => {
+                self.originals.remember(shell, &m.id);
                 shell.set_fit(wp.fit.unwrap_or_default());
                 shell.set_image(&m.id, &wp.source).map_err(|e| e.to_string())?;
+                self.originals.set_ours(shell, &m.id);
                 log!("monitor {}: image {}", m.index, wp.source);
                 Ok(Kind::Image)
             }
             Handler::Color(rgb) => {
+                self.originals.remember(shell, &m.id);
                 shell.set_color(&m.id, rgb)?;
+                self.originals.set_ours(shell, &m.id);
                 Ok(Kind::Color)
             }
             Handler::Slideshow => {
@@ -314,8 +342,10 @@ impl Daemon {
                     shuffle(&mut files);
                 }
                 let secs = wp.options.get("interval").and_then(|s| s.parse().ok()).unwrap_or(600u64).max(5);
+                self.originals.remember(shell, &m.id);
                 shell.set_fit(wp.fit.unwrap_or_default());
                 shell.set_image(&m.id, &files[0].display().to_string()).map_err(|e| e.to_string())?;
+                self.originals.set_ours(shell, &m.id);
                 log!("monitor {}: slideshow of {} images every {secs}s", m.index, files.len());
                 let interval = Duration::from_secs(secs);
                 Ok(Kind::Slideshow(Slideshow { files, idx: 0, interval, next: Instant::now() + interval }))
@@ -572,6 +602,7 @@ impl Daemon {
                     if let Err(e) = shell.set_image(&slot.monitor.id, &f) {
                         log!("slideshow: {f}: {e}");
                     }
+                    self.originals.set_ours(shell, &slot.monitor.id);
                     ss.next = now + ss.interval;
                 }
             }
