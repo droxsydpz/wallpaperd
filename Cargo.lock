@@ -2277,7 +2277,7 @@ dependencies = [
 
 [[package]]
 name = "wallpaperctl"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
  "winresource",
@@ -2286,7 +2286,7 @@ dependencies = [
 
 [[package]]
 name = "wallpaperd"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2298,7 +2298,7 @@ dependencies = [
 
 [[package]]
 name = "wallpaperd-gui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "raw-window-handle",
  "rfd",
@@ -2811,7 +2811,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "wp-protocol"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2819,14 +2819,14 @@ dependencies = [
 
 [[package]]
 name = "wp-video"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "wp-protocol",
 ]
 
 [[package]]
 name = "wp-web"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "raw-window-handle",
  "webview2-com",
