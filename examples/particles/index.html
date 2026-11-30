@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>particles: wallpaperd example</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d17; }
+  canvas { display: block; }
+  #hint { position: fixed; left: 24px; bottom: 20px; font: 13px system-ui, sans-serif; color: #ffffff55; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">Move your mouse over the desktop, or click it</div>
+<script>
+// A little interactive wallpaper: glowing dots drift around and follow your mouse,
+// and clicking pushes them away. It stops drawing whenever wallpaperd pauses it,
+// so it costs nothing while you're busy in other apps.
+const c = document.getElementById('c');
+const g = c.getContext('2d');
+let W, H, running = true;
+const mouse = { x: -1e9, y: -1e9 };
+const N = 260;
+const ps = [];
+
+function resize() {
+  W = c.width = innerWidth * devicePixelRatio;
+  H = c.height = innerHeight * devicePixelRatio;
+}
+addEventListener('resize', resize);
+resize();
+
+for (let i = 0; i < N; i++) {
+  ps.push({ x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0, h: 200 + Math.random() * 80 });
+}
+
+addEventListener('mousemove', e => { mouse.x = e.clientX * devicePixelRatio; mouse.y = e.clientY * devicePixelRatio; });
+addEventListener('mousedown', e => {
+  const x = e.clientX * devicePixelRatio, y = e.clientY * devicePixelRatio;
+  for (const p of ps) {
+    const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) + 1;
+    p.vx += dx / d * 18; p.vy += dy / d * 18;
+  }
+});
+
+document.addEventListener('wallpaperd:pause', () => { running = false; });
+document.addEventListener('wallpaperd:resume', () => { if (!running) { running = true; requestAnimationFrame(frame); } });
+
+function frame() {
+  if (!running) return;
+  g.fillStyle = 'rgba(11,13,23,0.22)';
+  g.fillRect(0, 0, W, H);
+  for (const p of ps) {
+    const dx = mouse.x - p.x, dy = mouse.y - p.y, d2 = dx * dx + dy * dy;
+    if (d2 < 250000) { const f = 60 / (d2 + 2000); p.vx += dx * f; p.vy += dy * f; }
+    p.vx += (Math.random() - 0.5) * 0.15; p.vy += (Math.random() - 0.5) * 0.15;
+    p.vx *= 0.97; p.vy *= 0.97;
+    p.x = (p.x + p.vx + W) % W; p.y = (p.y + p.vy + H) % H;
+    const sp = Math.min(1, Math.hypot(p.vx, p.vy) / 6);
+    g.fillStyle = `hsla(${p.h + sp * 80}, 90%, ${55 + sp * 25}%, 0.9)`;
+    g.beginPath(); g.arc(p.x, p.y, 1.6 * devicePixelRatio + sp * 2, 0, 7); g.fill();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
