@@ -4,9 +4,11 @@
 #     wallpaperd.exe  wallpaperctl.exe  wallpaperd-gui.exe
 #     plugins\video\{plugin.toml, wp-video.exe}
 #     plugins\web\{plugin.toml, wp-web.exe}
+#     examples\
+#     dependencies\     (only with -Dependencies: the mpv and WebView2 installers)
 #
-# Usage: .\package.ps1 [-Debug] [-Out dist]
-param([switch]$Debug, [string]$Out = "dist")
+# Usage: .\package.ps1 [-Debug] [-Out dist] [-Dependencies]
+param([switch]$Debug, [string]$Out = "dist", [switch]$Dependencies)
 # No $ErrorActionPreference = "Stop" here: Windows PowerShell mistakes cargo's
 # progress messages for errors and would bail out halfway.
 Set-Location $PSScriptRoot
@@ -34,4 +36,8 @@ foreach ($p in Get-ChildItem plugins -Directory) {
 }
 New-Item -ItemType Directory -Force (Join-Path $Out "examples") | Out-Null
 Copy-Item examples\* (Join-Path $Out "examples") -Recurse -Force
+if ($Dependencies) {
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "packaging\fetch-dependencies.ps1") -Out $Out
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 Write-Host "packaged into $Out"
