@@ -28,6 +28,8 @@ const TEMPLATE: &str = r#"# wallpaperd settings.
 pause_when = "maximized"
 pause_on_battery = true
 pause_on_lock = true
+# An icon in the notification area to open settings, pause or quit.
+tray_icon = true
 
 # One section per monitor. The name is "all", a monitor number ("0" is the first),
 # or the device name shown by `wallpaperctl status`. A specific monitor takes

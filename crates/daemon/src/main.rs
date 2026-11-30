@@ -16,11 +16,13 @@ mod config;
 mod daemon;
 mod desktop;
 mod events;
+mod imageconv;
 mod ipc;
 mod log;
 mod pause;
 mod plugins;
 mod shellwp;
+mod tray;
 
 use events::*;
 use std::path::PathBuf;
@@ -88,6 +90,7 @@ fn run(cfg_path: PathBuf) {
     let spawner = plugins::Spawner { job: plugins::Job::new(), waker, next_gen: 0 };
     let mut d = daemon::Daemon::new(cfg_path, plugin_dirs(), spawner, hwnd, hinst);
     d.apply_all(true);
+    d.update_tray(false);
     daemon::trim_memory();
 
     unsafe {
@@ -100,7 +103,7 @@ fn run(cfg_path: PathBuf) {
                         continue;
                     }
                     WM_APP_EVENT => {
-                        d.on_event(msg.wParam.0);
+                        d.on_event(msg.wParam.0, msg.lParam.0);
                         continue;
                     }
                     WM_TIMER => {
@@ -188,6 +191,11 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             _ => {}
         },
         WM_CLOSE | WM_ENDSESSION => post_event(hwnd, EV_QUIT),
+        tray::WM_APP_TRAY => match tray::classify(lp) {
+            tray::Click::Open => post_event(hwnd, EV_TRAY_OPEN),
+            tray::Click::Menu => post_event(hwnd, EV_TRAY_MENU),
+            tray::Click::Other => {}
+        },
         m if tb != 0 && m == tb => post_event(hwnd, EV_EXPLORER),
         _ => return DefWindowProcW(hwnd, msg, wp, lp),
     }

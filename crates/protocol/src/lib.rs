@@ -88,6 +88,9 @@ pub struct Settings {
     pub pause_on_battery: bool,
     #[serde(default = "yes")]
     pub pause_on_lock: bool,
+    /// Show an icon in the notification area while wallpaperd is running.
+    #[serde(default = "yes")]
+    pub tray_icon: bool,
 }
 
 fn yes() -> bool {
@@ -96,7 +99,7 @@ fn yes() -> bool {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { pause_when: PauseWhen::default(), pause_on_battery: true, pause_on_lock: true }
+        Settings { pause_when: PauseWhen::default(), pause_on_battery: true, pause_on_lock: true, tray_icon: true }
     }
 }
 
@@ -188,6 +191,10 @@ pub struct Manifest {
     /// URL schemes this plugin claims, e.g. `["http", "https"]`.
     #[serde(default)]
     pub schemes: Vec<String>,
+    /// Websites this plugin claims, e.g. `["youtube.com"]`. Subdomains match too. A link
+    /// is matched by website first, then by the file type in its path, then by scheme.
+    #[serde(default)]
+    pub hosts: Vec<String>,
     /// The plugin wants mouse input when the cursor is over the bare desktop.
     /// (Informational: the plugin does its own input capture, see the web plugin.)
     #[serde(default)]

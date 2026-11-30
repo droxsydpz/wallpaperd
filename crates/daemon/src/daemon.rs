@@ -4,7 +4,7 @@ use crate::config::{Config, PauseWhen};
 use crate::events::*;
 use crate::plugins::{Registry, Running, Spawner};
 use crate::shellwp::{parse_color, Monitor, Originals, Shell};
-use crate::{autostart, desktop, log, pause};
+use crate::{autostart, desktop, imageconv, log, pause, tray};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
@@ -23,7 +23,7 @@ enum Handler {
     Image,
     Color((u8, u8, u8)),
     Slideshow,
-    Plugin(PluginInfo),
+    Plugin(Box<PluginInfo>),
 }
 
 struct Slideshow {
@@ -74,6 +74,8 @@ pub struct Daemon {
     hinst: HINSTANCE,
     hooks: Vec<HWINEVENTHOOK>,
     user_paused: bool,
+    /// Whether our icon is currently in the notification area.
+    tray_shown: bool,
     locked: bool,
     on_battery: bool,
     force_reapply: bool,
@@ -102,6 +104,7 @@ impl Daemon {
             hinst,
             hooks: Vec::new(),
             user_paused: false,
+            tray_shown: false,
             locked: false,
             on_battery: pause::on_battery(),
             force_reapply: false,
@@ -130,13 +133,28 @@ impl Daemon {
         }
     }
 
-    pub fn on_event(&mut self, ev: usize) {
+    pub fn on_event(&mut self, ev: usize, arg: isize) {
         match ev {
             EV_DISPLAY => self.schedule_reapply(false),
             EV_EXPLORER => {
                 log!("Explorer restarted, rebuilding");
+                // A new taskbar has no icons; put ours back.
+                self.update_tray(true);
                 self.schedule_reapply(true)
             }
+            EV_TRAY_OPEN => self.open_settings(),
+            EV_TRAY_MENU => tray::show_menu(self.hwnd, self.user_paused, autostart::is_enabled()),
+            EV_TRAY_CMD => match arg as usize {
+                tray::CMD_OPEN => self.open_settings(),
+                tray::CMD_PAUSE => self.set_user_paused(!self.user_paused),
+                tray::CMD_AUTOSTART => {
+                    if let Err(e) = autostart::set(!autostart::is_enabled()) {
+                        log!("couldn't change start with Windows: {e}");
+                    }
+                }
+                tray::CMD_QUIT => self.quit = true,
+                _ => {}
+            },
             EV_FOREGROUND => self.evaluate_pause(),
             EV_POWER => {
                 self.on_battery = pause::on_battery();
@@ -261,7 +279,7 @@ impl Daemon {
                     .registry
                     .by_name(name)
                     .cloned()
-                    .map(Handler::Plugin)
+                    .map(|p| Handler::Plugin(Box::new(p)))
                     .ok_or_else(|| format!("no plugin named '{name}' is installed")),
             };
         }
@@ -269,12 +287,16 @@ impl Daemon {
             return parse_color(src).map(Handler::Color).ok_or_else(|| format!("bad colour {src:?}"));
         }
         if let Some(scheme) = url_scheme(src) {
-            return self
-                .registry
-                .by_scheme(&scheme)
+            // A YouTube link or a .mp4 on a web server is a video, not a web page.
+            let (host, ext) = url_host_and_ext(src);
+            let by_host = host.as_deref().and_then(|h| self.registry.by_host(h));
+            let by_ext = ext.as_deref().and_then(|e| self.registry.by_extension(e));
+            return by_host
+                .or(by_ext)
+                .or_else(|| self.registry.by_scheme(&scheme))
                 .cloned()
-                .map(Handler::Plugin)
-                .ok_or_else(|| format!("no plugin handles {scheme}:// URLs (install the web plugin)"));
+                .map(|p| Handler::Plugin(Box::new(p)))
+                .ok_or_else(|| format!("no plugin handles {scheme}:// links"));
         }
         let path = Path::new(src);
         if !path.exists() {
@@ -283,17 +305,17 @@ impl Daemon {
         if path.is_dir() {
             if path.join("index.html").is_file() {
                 if let Some(p) = self.registry.by_extension("html") {
-                    return Ok(Handler::Plugin(p.clone()));
+                    return Ok(Handler::Plugin(Box::new(p.clone())));
                 }
             }
             if let Some(p) = self.registry.by_extension("dir") {
-                return Ok(Handler::Plugin(p.clone()));
+                return Ok(Handler::Plugin(Box::new(p.clone())));
             }
             return Ok(Handler::Slideshow);
         }
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
         if let Some(p) = self.registry.by_extension(&ext) {
-            return Ok(Handler::Plugin(p.clone()));
+            return Ok(Handler::Plugin(Box::new(p.clone())));
         }
         if IMAGE_EXTS.contains(&ext.as_str()) {
             return Ok(Handler::Image);
@@ -317,9 +339,10 @@ impl Daemon {
         let shell = self.shell.as_ref().ok_or("the shell wallpaper API is unavailable")?;
         match handler {
             Handler::Image => {
+                let shown = imageconv::displayable(&wp.source)?;
                 self.originals.remember(shell, &m.id);
                 shell.set_fit(wp.fit.unwrap_or_default());
-                shell.set_image(&m.id, &wp.source).map_err(|e| e.to_string())?;
+                shell.set_image(&m.id, &shown).map_err(|e| e.to_string())?;
                 self.originals.set_ours(shell, &m.id);
                 log!("monitor {}: image {}", m.index, wp.source);
                 Ok(Kind::Image)
@@ -342,9 +365,10 @@ impl Daemon {
                     shuffle(&mut files);
                 }
                 let secs = wp.options.get("interval").and_then(|s| s.parse().ok()).unwrap_or(600u64).max(5);
+                let first = imageconv::displayable(&files[0].display().to_string())?;
                 self.originals.remember(shell, &m.id);
                 shell.set_fit(wp.fit.unwrap_or_default());
-                shell.set_image(&m.id, &files[0].display().to_string()).map_err(|e| e.to_string())?;
+                shell.set_image(&m.id, &first).map_err(|e| e.to_string())?;
                 self.originals.set_ours(shell, &m.id);
                 log!("monitor {}: slideshow of {} images every {secs}s", m.index, files.len());
                 let interval = Duration::from_secs(secs);
@@ -355,7 +379,7 @@ impl Daemon {
                 let host = desktop::create_host(&layer, m.rect, self.hinst)
                     .map_err(|e| format!("couldn't create the desktop host window: {e}"))?;
                 let mut ps = PluginSlot {
-                    info,
+                    info: *info,
                     host,
                     proc: None,
                     starts: vec![Instant::now()],
@@ -400,7 +424,54 @@ impl Daemon {
         }
     }
 
+    // ---- tray icon -------------------------------------------------------------------
+
+    /// Show or hide the tray icon to match the settings. `again` re-adds it even if we
+    /// think it's there (after Explorer restarts, the old one is gone).
+    pub fn update_tray(&mut self, again: bool) {
+        let want = self.cfg.general.tray_icon;
+        if want && (again || !self.tray_shown) {
+            self.tray_shown = tray::add(self.hwnd, &self.tray_tip());
+        } else if !want && self.tray_shown {
+            tray::remove(self.hwnd);
+            self.tray_shown = false;
+        }
+    }
+
+    fn tray_tip(&self) -> String {
+        if self.user_paused {
+            "wallpaperd (live wallpapers paused)".into()
+        } else {
+            "wallpaperd".into()
+        }
+    }
+
+    fn set_user_paused(&mut self, paused: bool) {
+        self.user_paused = paused;
+        self.evaluate_pause();
+        if self.tray_shown {
+            tray::set_tip(self.hwnd, &self.tray_tip());
+        }
+    }
+
+    /// Start the settings app (it brings an already-open window forward by itself).
+    fn open_settings(&self) {
+        let gui = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("wallpaperd-gui.exe")));
+        match gui {
+            Some(exe) if exe.is_file() => {
+                if let Err(e) = std::process::Command::new(&exe).spawn() {
+                    log!("couldn't open the settings app: {e}");
+                }
+            }
+            _ => log!("wallpaperd-gui.exe isn't next to wallpaperd.exe"),
+        }
+    }
+
     pub fn shutdown(&mut self) {
+        if self.tray_shown {
+            tray::remove(self.hwnd);
+            self.tray_shown = false;
+        }
         for (_, slot) in self.slots.drain() {
             if let Kind::Plugin(ps) = slot.kind {
                 desktop::hide(ps.host);
@@ -599,7 +670,8 @@ impl Daemon {
                 if ss.next <= now + Duration::from_millis(50) {
                     ss.idx = (ss.idx + 1) % ss.files.len();
                     let f = ss.files[ss.idx].display().to_string();
-                    if let Err(e) = shell.set_image(&slot.monitor.id, &f) {
+                    let shown = imageconv::displayable(&f);
+                    if let Err(e) = shown.and_then(|p| shell.set_image(&slot.monitor.id, &p).map_err(|e| e.to_string())) {
                         log!("slideshow: {f}: {e}");
                     }
                     self.originals.set_ours(shell, &slot.monitor.id);
@@ -619,8 +691,7 @@ impl Daemon {
             Request::Set { monitor, wallpaper } => self.cmd_set(&monitor, wallpaper),
             Request::Clear { monitor } => self.cmd_clear(&monitor),
             Request::Pause | Request::Resume => {
-                self.user_paused = matches!(req, Request::Pause);
-                self.evaluate_pause();
+                self.set_user_paused(matches!(req, Request::Pause));
                 Response::ok()
             }
             Request::Reload => match Config::load(&self.cfg_path) {
@@ -645,6 +716,7 @@ impl Daemon {
                 // Re-evaluate from scratch: un-pause everything the new rules no longer cover.
                 self.evaluate_pause();
                 self.update_timers();
+                self.update_tray(false);
                 Response::ok()
             }
             Request::Quit => {
@@ -813,6 +885,19 @@ fn url_scheme(s: &str) -> Option<String> {
     let (scheme, _) = s.split_once("://")?;
     (scheme.len() > 1 && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)))
         .then(|| scheme.to_ascii_lowercase())
+}
+
+/// The host and the file extension of a URL's path, both lowercase.
+/// `https://www.youtube.com/watch?v=x` gives `(Some("www.youtube.com"), None)`.
+fn url_host_and_ext(url: &str) -> (Option<String>, Option<String>) {
+    let Some((_, rest)) = url.split_once("://") else { return (None, None) };
+    let rest = rest.split(['?', '#']).next().unwrap_or("");
+    let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = authority.rsplit('@').next().unwrap_or("").split(':').next().unwrap_or("");
+    let host = (!host.is_empty()).then(|| host.to_ascii_lowercase());
+    let file = path.rsplit('/').next().unwrap_or("");
+    let ext = file.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).filter(|e| !e.is_empty() && e.len() <= 5);
+    (host, ext)
 }
 
 fn list_images(dir: &Path, recursive: bool, out: &mut Vec<PathBuf>) {

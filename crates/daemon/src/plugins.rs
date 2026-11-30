@@ -60,6 +60,16 @@ impl Registry {
         self.plugins.iter().find(|p| p.manifest.extensions.iter().any(|e| e.eq_ignore_ascii_case(ext)))
     }
 
+    pub fn by_host(&self, host: &str) -> Option<&PluginInfo> {
+        let host = host.to_ascii_lowercase();
+        self.plugins.iter().find(|p| {
+            p.manifest.hosts.iter().any(|h| {
+                let h = h.to_ascii_lowercase();
+                host == h || host.ends_with(&format!(".{h}"))
+            })
+        })
+    }
+
     pub fn by_scheme(&self, scheme: &str) -> Option<&PluginInfo> {
         self.plugins.iter().find(|p| p.manifest.schemes.iter().any(|s| s.eq_ignore_ascii_case(scheme)))
     }

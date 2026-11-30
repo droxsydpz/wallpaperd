@@ -21,6 +21,11 @@ pub const EV_POWER: usize = 4;
 pub const EV_LOCK: usize = 5;
 pub const EV_UNLOCK: usize = 6;
 pub const EV_QUIT: usize = 7;
+/// The tray icon was clicked (open settings) or right-clicked (show the menu).
+pub const EV_TRAY_OPEN: usize = 8;
+pub const EV_TRAY_MENU: usize = 9;
+/// A command picked from the tray menu; `lParam` is a `tray::CMD_*`.
+pub const EV_TRAY_CMD: usize = 10;
 
 pub const TIMER_POLL: usize = 1;
 pub const TIMER_SLIDESHOW: usize = 2;
