@@ -27,7 +27,7 @@ use windows::Win32::Graphics::Dwm::{
 use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH, HBRUSH};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::OleInitialize;
-use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ};
 use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::HiDpi::{GetDpiForSystem, GetDpiForWindow, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -111,7 +111,76 @@ fn main() {
     }
 }
 
+/// Is the WebView2 runtime installed? Same registry check Microsoft documents for
+/// installers: a per-machine or per-user client entry with a version.
+fn webview2_installed() -> bool {
+    const KEYS: [PCWSTR; 3] = [
+        w!(r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
+        w!(r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
+        w!(r"Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
+    ];
+    let roots = [HKEY_LOCAL_MACHINE, HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER];
+    roots.iter().zip(KEYS).any(|(root, key)| {
+        let mut buf = [0u16; 64];
+        let mut size = std::mem::size_of_val(&buf) as u32;
+        let ok = unsafe {
+            RegGetValueW(*root, key, w!("pv"), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut size)).is_ok()
+        };
+        let version = String::from_utf16_lossy(&buf[..(size as usize / 2).saturating_sub(1)]);
+        ok && !version.is_empty() && version != "0.0.0.0"
+    })
+}
+
+/// Offer to install WebView2 with the installer shipped in `dependencies\`, then start
+/// this app again. Returns once the user has decided.
+fn offer_webview2() {
+    let installer = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("dependencies").join("MicrosoftEdgeWebview2Setup.exe")))
+        .filter(|p| p.is_file());
+    let Some(installer) = installer else {
+        unsafe {
+            MessageBoxW(
+                None,
+                w!("The wallpaperd settings app needs the Microsoft WebView2 runtime, which isn't installed.
+
+It's free from Microsoft: search for \"WebView2 runtime\", or download wallpaperd again to get the bundled installer."),
+                w!("wallpaperd"),
+                MB_ICONINFORMATION,
+            );
+        }
+        return;
+    };
+    unsafe {
+        let answer = MessageBoxW(
+            None,
+            w!("The wallpaperd settings app and web wallpapers need the Microsoft WebView2 runtime, which isn't installed on this PC.
+
+Install it now? It's a small, free download from Microsoft."),
+            w!("wallpaperd"),
+            MB_YESNO | MB_ICONQUESTION,
+        );
+        if answer != IDYES {
+            return;
+        }
+    }
+    let installed = std::process::Command::new(&installer).arg("/install").status().map(|s| s.success()).unwrap_or(false);
+    if installed || webview2_installed() {
+        if let Ok(me) = std::env::current_exe() {
+            let _ = std::process::Command::new(me).spawn();
+        }
+    } else {
+        unsafe {
+            MessageBoxW(None, w!(r"WebView2 wasn't installed. You can run dependencies\MicrosoftEdgeWebview2Setup.exe yourself."), w!("wallpaperd"), MB_ICONWARNING);
+        }
+    }
+}
+
 fn run() -> Result<(), String> {
+    if !webview2_installed() {
+        offer_webview2();
+        return Ok(());
+    }
     // OLE, not just COM: wry's file-drop support calls RegisterDragDrop, which fails
     // silently without it (tao would normally do this for wry).
     unsafe {

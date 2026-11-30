@@ -709,8 +709,8 @@ function webDialog(target) {
         "div",
         { class: "dlg-body" },
         h("h2", {}, "Web wallpaper"),
-        h("p", {}, "Show a live web page, or a local HTML wallpaper. Pages can react to your mouse."),
-        h("label", { class: "field" }, h("span", {}, "Address"), url),
+        h("p", {}, "A web page, an interactive HTML wallpaper, or a video link such as YouTube, Twitch or a live stream."),
+        h("label", { class: "field" }, h("span", {}, "Address or video link"), url),
         h("div", { class: "or" }, "or use a local one"),
         h(
           "div",
@@ -942,7 +942,7 @@ function renderBehavior() {
   const host = $("#behavior");
   const st = S.status;
   if (!st) return host.replaceChildren();
-  const s = st.settings || { pause_when: "maximized", pause_on_battery: true, pause_on_lock: true };
+  const s = st.settings || { pause_when: "maximized", pause_on_battery: true, pause_on_lock: true, tray_icon: true };
   const save = async (patch) => {
     try {
       await wp.req({ cmd: "set_settings", settings: { ...s, ...patch } });
@@ -989,6 +989,7 @@ function renderBehavior() {
       "div",
       { class: "rows" },
       row("rocket", "Start with Windows", "Start wallpaperd when you sign in", toggle(st.autostart, (v) => svc(() => wp.req({ cmd: "autostart", enabled: v }), v ? "Will start with Windows" : "Won't start with Windows"))),
+      row("monitor", "Show in the notification area", "An icon by the clock to open settings, pause live wallpapers or quit", toggle(s.tray_icon !== false, (v) => save({ tray_icon: v }))),
     ),
     h("div", { class: "section-label" }, "wallpaperd"),
     h(
